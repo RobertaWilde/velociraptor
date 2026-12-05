@@ -1,0 +1,60 @@
+name: Server.Alerts.EvidenceChain
+description: |
+  Enriches every alert in the `Server.Internal.Alerts` queue with a
+  self-verifiable hit evidence chain.
+
+  Each emitted row keeps all existing alert columns untouched and adds
+  an `EvidenceChain` column containing the three relational tables of
+  the evidence model:
+
+  * `hit` - the hit record (identity, timestamp, decision path and the
+    chain hash anchor);
+  * `rule_version` - the rule/artifact version resolved from the server
+    repository (name, version, content hash and archived definition).
+    If the rule version was deleted or can no longer be resolved, a
+    tombstone row is retained and the chain is annotated;
+  * `evidence_items` - the trigger data row, the decision path and any
+    additional evidence entries, each with an independent SHA-256
+    content hash. A single hit may produce many evidence items.
+
+  Evidence payloads larger than the collection limit are truncated to a
+  rune-safe prefix and annotated with the original size and the hash of
+  the full content. Empty evidence is explicitly annotated.
+
+  The returned chain is independently verifiable offline: export the
+  rows as JSON/JSONL (or a bundle produced by the `evidence` package)
+  and run:
+
+      velociraptor evidence verify <export.jsonl>
+      velociraptor evidence tables <bundle.json> --table evidence_items
+
+  Alerts that already carry an embedded `evidence` chain (produced by a
+  rule calling `alert(..., decision_path=..., rule_version=...)`) are
+  verified and passed through; legacy alerts are collected from their
+  `event_data` and enriched with the repository rule version.
+
+type: SERVER_EVENT
+author: Velociraptor evidence chain support
+
+parameters:
+  - name: MaxPayloadBytes
+    description: Maximum size in bytes of a single evidence payload before truncation.
+    type: int
+    default: 65536
+
+sources:
+  - query: |
+      SELECT *,
+        evidence_chain(
+          name=name,
+          rule=artifact,
+          client_id=client_id,
+          artifact=artifact,
+          flow_id=flow_id,
+          timestamp=timestamp,
+          trigger=event_data,
+          existing=evidence,
+          resolve_rule=TRUE,
+          max_payload=MaxPayloadBytes
+        ) AS EvidenceChain
+      FROM watch_monitoring(artifact='Server.Internal.Alerts')

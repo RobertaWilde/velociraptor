@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Velocidex/ordereddict"
+	"www.velocidex.com/golang/velociraptor/evidence"
 )
 
 // An alert is a managed object sent by the client's alert() VQL
@@ -24,4 +25,11 @@ type AlertMessage struct {
 	// Managed by the server
 	AssignedToUser string `json:"assigned_user,omitempty"`
 	Actioned       bool   `json:"actioned,omitempty"`
+
+	// Evidence is an optional, self-verifiable evidence chain collected
+	// at alert emission (trigger data, rule version and decision path).
+	// It is absent for legacy alert producers so existing JSON output
+	// and consumers are unchanged. The chain can be independently
+	// verified offline with `velociraptor evidence verify`.
+	Evidence *evidence.Chain `json:"evidence,omitempty"`
 }

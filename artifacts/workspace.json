@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid68149",
+  "B": "/home/dev/feedback/uid68149",
+  "sha": "568837e6a2ccdb64f47707395149850328a1e060",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "Velocidex",
+    "repo": "velociraptor",
+    "sha": "568837e6a2ccdb64f47707395149850328a1e060"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "velociraptor",
+    "cloneUrl": "https://github.com/RobertaWilde/velociraptor.git"
+  },
+  "at": "2026-12-05T01:16:26.941Z"
+}

@@ -26,6 +26,16 @@ type AlertFunctionArgs struct {
 	AlertName string    `vfilter:"required,field=name,doc=Name of the alert."`
 	DedupTime int64     `vfilter:"optional,field=dedup,doc=Suppress same message in this many seconds (default 7200 sec or 2 hours)."`
 	Condition types.Any `vfilter:"options,field=condition,doc=If specified we ignore the alert unless the condition is true"`
+
+	// Optional evidence-chain collection. When any of these is
+	// supplied the alert carries a self-verifiable evidence chain
+	// (trigger data is the alert kwargs themselves). They are reserved
+	// keys and excluded from event_data.
+	Rule         string    `vfilter:"optional,field=rule,doc=Rule/artifact name for the evidence chain (defaults to the alert name)."`
+	RuleVersion  string    `vfilter:"optional,field=rule_version,doc=Rule version to record in the evidence chain."`
+	RuleHash     string    `vfilter:"optional,field=rule_hash,doc=Rule definition content hash for the evidence chain."`
+	DecisionPath types.Any `vfilter:"optional,field=decision_path,doc=Decision path steps that led to the hit (list of strings or dicts)."`
+	EvidenceSpec types.Any `vfilter:"optional,field=evidence,doc=Additional evidence items for the chain (list of dicts or values)."`
 }
 
 type AlertFunction struct{}
@@ -41,6 +51,15 @@ func (self *AlertFunction) Call(ctx context.Context,
 	if err != nil {
 		scope.Log("ERROR:alert: %v", err)
 		return &vfilter.Null{}
+	}
+
+	// Reserved evidence-chain arguments are control metadata, not
+	// trigger data: keep them out of event_data so existing alert
+	// payloads (the matched row) are unchanged.
+	for _, reserved := range []string{
+		"rule", "rule_version", "rule_hash", "decision_path", "evidence",
+	} {
+		kwargs.Delete(reserved)
 	}
 
 	// If a condition is specified we ignore the alert unless the
@@ -60,6 +79,10 @@ func (self *AlertFunction) Call(ctx context.Context,
 		AlertName: arg.AlertName,
 		EventData: kwargs,
 	}
+
+	// Optionally attach a tamper-evident evidence chain. Failures are
+	// logged but must never prevent the alert from being emitted.
+	attachAlertEvidence(ctx, scope, arg, kwargs, &alert)
 
 	serialized, err := json.Marshal(alert)
 	if err != nil {
